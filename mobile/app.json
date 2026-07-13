@@ -1,0 +1,28 @@
+{
+  "expo": {
+    "name": "Hospital Reports",
+    "slug": "hospital-lab-reports",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "splash": {
+      "backgroundColor": "#0F6FDE"
+    },
+    "android": {
+      "package": "com.hospital.labreports",
+      "permissions": ["CAMERA", "READ_MEDIA_IMAGES", "WRITE_EXTERNAL_STORAGE"]
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.hospital.labreports",
+      "infoPlist": {
+        "NSCameraUsageDescription": "Used to capture report images for upload.",
+        "NSPhotoLibraryUsageDescription": "Used to pick report images and save downloaded reports.",
+        "NSPhotoLibraryAddUsageDescription": "Used to save downloaded reports to your photo library."
+      }
+    },
+    "extra": {
+      "apiUrl": "http://localhost:4000/api"
+    }
+  }
+}

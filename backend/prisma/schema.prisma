@@ -1,0 +1,129 @@
+// Prisma schema for the hospital lab/consultation report app.
+// Run `npm run prisma:migrate` after setting DATABASE_URL in .env to create these tables.
+//
+// Pointed at Postgres (Supabase). `gender`/`role` are kept as plain Strings (validated
+// by zod in src/utils/validators.js) rather than Prisma enums - functionally identical,
+// and avoids an enum migration if you ever move providers again.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+/// Hospital staff who log in with username/password and manage patients + reports.
+model Admin {
+  id           String   @id @default(uuid())
+  username     String   @unique
+  passwordHash String
+  name         String
+  role         String   @default("STAFF") // "SUPER_ADMIN" | "STAFF"
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  patientsCreated User[]   @relation("PatientCreatedBy")
+  reportsUploaded Report[] @relation("ReportUploadedBy")
+
+  @@map("admins")
+}
+
+/// Patient account. Mobile number is the unique identifier used for OTP login
+/// and for tying uploaded reports to the right person.
+model User {
+  id          String   @id @default(uuid())
+  mobileNumber String  @unique
+  name        String
+  age         Int?
+  gender      String? // "MALE" | "FEMALE" | "OTHER"
+  address     String?
+  notes       String?
+
+  createdByAdminId String?
+  createdByAdmin   Admin?  @relation("PatientCreatedBy", fields: [createdByAdminId], references: [id])
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  reports     Report[]
+  otpCodes    OtpCode[]
+
+  @@map("users")
+}
+
+/// Report category, e.g. "Lab Report", "Consultation", "Medicines".
+/// Kept as a table (not an enum) so admins can add new categories later.
+model Category {
+  id        String   @id @default(uuid())
+  name      String   @unique
+  slug      String   @unique
+  isActive  Boolean  @default(true)
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+
+  reports   Report[]
+
+  @@map("categories")
+}
+
+/// One uploaded report, which can contain multiple images (multi-page lab reports).
+model Report {
+  id          String   @id @default(uuid())
+
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  categoryId  String
+  category    Category @relation(fields: [categoryId], references: [id])
+
+  title       String?
+  doctorName  String?
+  reportDate  DateTime?
+
+  uploadedByAdminId String
+  uploadedByAdmin   Admin @relation("ReportUploadedBy", fields: [uploadedByAdminId], references: [id])
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  images      ReportImage[]
+
+  @@index([userId])
+  @@index([categoryId])
+  @@map("reports")
+}
+
+/// Individual image belonging to a report. order_index controls page ordering.
+model ReportImage {
+  id           String  @id @default(uuid())
+  reportId     String
+  report       Report  @relation(fields: [reportId], references: [id], onDelete: Cascade)
+
+  imageUrl     String
+  publicId     String  // storage provider id, needed to delete/replace the asset later
+  orderIndex   Int     @default(0)
+
+  createdAt    DateTime @default(now())
+
+  @@index([reportId])
+  @@map("report_images")
+}
+
+/// Short-lived OTP codes for patient mobile-number login.
+model OtpCode {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  codeHash  String
+  expiresAt DateTime
+  consumedAt DateTime?
+  attempts  Int      @default(0)
+
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@map("otp_codes")
+}
